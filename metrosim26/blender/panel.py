@@ -45,16 +45,36 @@ def draw_status(
     if settings.show_include:
         for key in LAYER_DEFAULTS:
             row = controls.row()
-            if key in {"ocean", "terrain"}:
+            if key in {"ocean", "terrain", "trees"}:
                 row.enabled = settings.view_mode == "MAP" and (
                     key != "ocean" or settings.include_water
                 )
             row.prop(settings, "include_" + key)
         readable_labels(
             controls,
-            "Terrain and ocean need Download Area. Unchecked layers keep their cached data.",
+            "Download Area prepares terrain, ocean and tree cover. Unchecked layers keep their cached data.",
             width,
         )
+    if settings.view_mode == "MAP" and settings.include_trees:
+        controls.prop(
+            settings,
+            "show_vegetation",
+            text="Vegetation",
+            icon="TRIA_DOWN" if settings.show_vegetation else "TRIA_RIGHT",
+            emboss=False,
+        )
+        if settings.show_vegetation:
+            vegetation = controls.column()
+            for prop in (
+                "tree_style",
+                "tree_density",
+                "tree_scale",
+                "tree_variation",
+                "tree_regional",
+            ):
+                vegetation.prop(settings, prop)
+            if context.scene.get("metrosim26_tree_source"):
+                readable_labels(vegetation, context.scene["metrosim26_tree_source"], width)
     if settings.view_mode == "GROWTH":
         controls.prop(settings, "end_year")
         controls.prop(settings, "run_mode")

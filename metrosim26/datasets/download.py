@@ -6,6 +6,8 @@ import csv
 import http.client
 import multiprocessing
 import os
+import ssl
+import sys
 import tempfile
 import time
 import urllib.error
@@ -13,6 +15,7 @@ import urllib.parse
 import urllib.request
 import zlib
 from email.utils import parsedate_to_datetime
+from functools import lru_cache
 from pathlib import Path
 
 from metrosim26.datasets.cache import reuse_cached_input
@@ -55,13 +58,28 @@ class DownloadAttemptError(OSError):
         self.retry_after = retry_after
 
 
+@lru_cache(maxsize=1)
+def ssl_context():
+    # Steam Blender on macOS ships OpenSSL with no default CA file.
+    if (
+        sys.platform == "darwin"
+        and not os.environ.get("SSL_CERT_FILE")
+        and not ssl.get_default_verify_paths().cafile
+        and Path("/etc/ssl/cert.pem").is_file()
+    ):
+        return ssl.create_default_context(cafile="/etc/ssl/cert.pem")
+    return None
+
+
 def _download_once(endpoint, post_data, temp_path, socket_timeout):
     request = urllib.request.Request(
         endpoint,
         data=post_data,
         headers={"User-Agent": "MetroSim26/3 (local research visualization)"},
     )
-    with urllib.request.urlopen(request, timeout=socket_timeout) as response:
+    context = ssl_context()
+    options = {"context": context} if context else {}
+    with urllib.request.urlopen(request, timeout=socket_timeout, **options) as response:
         source_url = response.geturl()
         with open(temp_path, "wb") as handle:
             while True:

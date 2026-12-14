@@ -9,6 +9,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from metrosim26.datasets.download import ssl_context
 from metrosim26.datasets.files import _data_signature, atomic_json
 
 
@@ -30,7 +31,7 @@ def lookup_location(latitude, longitude, cache_dir):
         endpoint + "?" + query,
         headers={"User-Agent": "MetroSim26/3 (https://github.com/an-vu/metrosim26)"},
     )
-    with urllib.request.urlopen(request, timeout=15) as response:
+    with urllib.request.urlopen(request, timeout=15, context=ssl_context()) as response:
         result = json.load(response)
     address = result.get("address", {})
     city = next(

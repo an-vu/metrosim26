@@ -2,6 +2,7 @@
 
 from .coordinates import latitude_text_changed, longitude_text_changed
 from .presentation import PALETTES
+from .trees import settings_changed
 
 try:
     import bpy
@@ -22,6 +23,7 @@ def make_setup_type(*, LAYER_DEFAULTS, palette_changed, preset_changed):
                         "ground": "Ground surface",
                     }.get(key, key.title()),
                     default=value,
+                    **({"update": settings_changed} if key == "trees" else {}),
                 )
                 for key, value in LAYER_DEFAULTS.items()
             },
@@ -43,6 +45,47 @@ def make_setup_type(*, LAYER_DEFAULTS, palette_changed, preset_changed):
                 )
                 for key, value in PALETTES["NATURAL"].items()
             },
+            "show_vegetation": bpy.props.BoolProperty(default=False),
+            "tree_style": bpy.props.EnumProperty(
+                name="Tree style",
+                items=[
+                    ("ADAPTIVE", "Adaptive", "Switch detail automatically as trees grow on screen"),
+                    ("BASIC", "Basic", "Smooth, rounded map symbols"),
+                    ("LOW_POLY", "Low Poly", "Faceted crowns, trunks and branches"),
+                    (
+                        "REALISTIC",
+                        "Realistic",
+                        "Detailed bark, branches and foliage at every distance",
+                    ),
+                ],
+                default="ADAPTIVE",
+                update=settings_changed,
+            ),
+            "tree_density": bpy.props.IntProperty(
+                name="Density",
+                subtype="PERCENTAGE",
+                min=0,
+                max=100,
+                default=100,
+                update=settings_changed,
+            ),
+            "tree_scale": bpy.props.FloatProperty(
+                name="Tree scale", min=0.1, max=4, default=1.0, update=settings_changed
+            ),
+            "tree_variation": bpy.props.IntProperty(
+                name="Color variation",
+                subtype="PERCENTAGE",
+                min=0,
+                max=100,
+                default=30,
+                update=settings_changed,
+            ),
+            "tree_regional": bpy.props.BoolProperty(
+                name="Regional tree types",
+                default=True,
+                update=settings_changed,
+                description="Use mapped leaf types and latitude-based estimates for missing types",
+            ),
             "palette_preset": bpy.props.EnumProperty(
                 name="Palette",
                 items=[

@@ -193,7 +193,10 @@ def run_job(directory):
                     + " Retry Download Area; completed files are kept."
                 )
             reporter.update(
-                phase="cache_ready", message="Data ready. Generate City next.", complete=True
+                phase="cache_ready",
+                message="Data ready. Generate City next.",
+                download_progress=1.0,
+                complete=True,
             )
             return 0
         streaming = bool(
@@ -253,7 +256,8 @@ def run_job(directory):
             baseline,
             result,
             directory / "scene",
-            append=(directory / "scene" / "manifest.json").is_file(),
+            append=cfg.get("view_mode") != "MAP"
+            and (directory / "scene" / "manifest.json").is_file(),
         )
         reporter.update(
             phase="scene_ready",

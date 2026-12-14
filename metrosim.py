@@ -48,8 +48,10 @@ def project_directory() -> Path:
 def main() -> None:
     import bpy  # pyright: ignore[reportMissingImports] -- provided by Blender
 
-    if bpy.app.version[:3] != (5, 2, 2):
-        raise RuntimeError(f"This script targets Blender 5.2.2; detected {bpy.app.version_string}.")
+    if not (5, 2, 2) <= bpy.app.version[:3] < (5, 4, 0):
+        raise RuntimeError(
+            f"This script targets Blender 5.2.2 through 5.3.x; detected {bpy.app.version_string}."
+        )
     directory = str(project_directory())
     if directory in sys.path:
         sys.path.remove(directory)
@@ -69,6 +71,9 @@ def main() -> None:
         watcher = getattr(previous, "location_watch", None)
         if watcher is not None and bpy.app.timers.is_registered(watcher):
             bpy.app.timers.unregister(watcher)
+        tree_watch = getattr(sys.modules.get("metrosim26.blender.trees"), "watch_view", None)
+        if tree_watch and bpy.app.timers.is_registered(tree_watch):
+            bpy.app.timers.unregister(tree_watch)
         previous._cancel_on_exit()
         if getattr(previous, "_REGISTERED", False) or any(
             getattr(cls, "is_registered", False)
@@ -120,6 +125,7 @@ def main() -> None:
         "datasets.validation",
         "datasets.cache",
         "datasets.download",
+        "datasets.canopy",
         "datasets.osm",
         "datasets.lodes",
         "datasets.baseline",
@@ -138,6 +144,7 @@ def main() -> None:
         "geometry.polygons",
         "geometry.buildings",
         "geometry.roads",
+        "geometry.vegetation",
         "geometry.land",
         "geometry.water",
         "geometry.lifetimes",
@@ -149,6 +156,8 @@ def main() -> None:
         "blender.presentation",
         "blender.coordinates",
         "blender.panel",
+        "blender.tree_models",
+        "blender.trees",
         "blender.properties",
         "blender.operators",
         "blender.reveal",

@@ -4,7 +4,13 @@
 - Place lookup: [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/).
 - Elevation: [Mapzen Terrain Tiles / Skadi](https://registry.opendata.aws/terrain-tiles/). Original source attribution follows [Tilezen's required attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 
-Terrain source credits:
+## Trees
+
+- [Global canopy height CHMv2](https://registry.opendata.aws/dataforgood-fb-forestsv2/) by World Resources Institute and Meta, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). MetroSim samples canopy heights to estimate tree locations and sizes.
+- [ESA WorldCover 2021 v200](https://esa-worldcover.org/en/data-access), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. MetroSim samples the tree-cover class where detailed height data is unavailable.
+- OpenStreetMap supplies mapped points, rows and woodland. Individual trunks inferred from canopy data, regional types and procedural models are visual estimates.
+
+## Terrain source credits
 
 - ArcticDEM terrain DEMs were created from DigitalGlobe imagery and funded under National Science Foundation awards 1043681, 1559691 and 1542736.
 - Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017.

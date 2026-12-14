@@ -124,6 +124,7 @@ LAYER_DEFAULTS = {
     "buildings": True,
     "roads": True,
     "parks": True,
+    "trees": True,
     "water": True,
     "ocean": True,
     "terrain": True,
@@ -352,12 +353,13 @@ def setup_config(settings):
         settings.radius,
         settings.units,
     )
-    cfg["geometry_layout_version"] = "feature-terrain-2"
+    cfg["geometry_layout_version"] = "feature-terrain-3"
     cfg["terrain_spacing_km"] = max(
         0.03, max(cfg["bounds"][2] - cfg["bounds"][0], 0) * 110.574 / 200
     )
     cfg.pop("expand_inner_radius_km", None)
     cfg.pop("expand_scene", None)
+    cfg.pop("tree_inner_radius_km", None)
     cfg.update(
         {
             "include_" + key: getattr(settings, "include_" + key, default)
@@ -365,7 +367,7 @@ def setup_config(settings):
         }
     )
     if settings.view_mode != "MAP":
-        cfg["include_terrain"] = cfg["include_ocean"] = False
+        cfg["include_terrain"] = cfg["include_ocean"] = cfg["include_trees"] = False
     if not cfg["include_water"]:
         cfg["include_ocean"] = False
     cfg["palette"] = {
@@ -374,6 +376,11 @@ def setup_config(settings):
     }
     cfg.update(
         end_year=cfg["base_year"] if settings.view_mode == "MAP" else settings.end_year,
+        tree_style=getattr(settings, "tree_style", "ADAPTIVE"),
+        tree_scale=getattr(settings, "tree_scale", 1.0),
+        tree_density=getattr(settings, "tree_density", 100),
+        tree_variation=getattr(settings, "tree_variation", 30),
+        tree_regional=getattr(settings, "tree_regional", True),
         run_mode=settings.run_mode,
         progressive_build=settings.progressive_build,
         display_units=settings.units,
@@ -392,7 +399,7 @@ def setup_config(settings):
         if previous is not None:
             cfg["expand_scene"] = previous.name
             old = json.loads(previous.get("configuration_json", "{}"))
-            compatible = old.get("geometry_layout_version") == "feature-terrain-2" and all(
+            compatible = old.get("geometry_layout_version") == "feature-terrain-3" and all(
                 old.get("include_" + key, default) == cfg.get("include_" + key, default)
                 for key, default in LAYER_DEFAULTS.items()
             )
@@ -405,6 +412,8 @@ def setup_config(settings):
             ):
                 cfg["expand_inner_radius_km"] = old["study_radius_km"]
                 cfg["terrain_spacing_km"] = old["terrain_spacing_km"]
+                if cfg["include_trees"] and previous.get("metrosim26_trees"):
+                    cfg["tree_inner_radius_km"] = old["study_radius_km"]
     from metrosim26.config import validate_config
 
     validate_config(cfg)
@@ -425,6 +434,11 @@ def apply_setup(settings, cfg):
         ):
             settings.palette_preset = preset
             break
+    settings.tree_style = cfg.get("tree_style", "ADAPTIVE")
+    settings.tree_density = cfg.get("tree_density", 100)
+    settings.tree_scale = cfg.get("tree_scale", 1.0)
+    settings.tree_variation = cfg.get("tree_variation", 30)
+    settings.tree_regional = cfg.get("tree_regional", True)
     settings.longitude, settings.latitude = center
     if hasattr(settings, "coordinate_latitude"):
         settings.coordinate_latitude = f"{settings.latitude:.5f}"
@@ -556,10 +570,16 @@ def open_setup(cfg, reset=True):
         bpy.types.Scene.metrosim26_setup = bpy.props.PointerProperty(type=METROSIM26_PG_setup)
         atexit.register(_cancel_on_exit)
         _REGISTERED = True
+    if not bpy.app.background:
+        from metrosim26.blender.trees import watch_view
+
+        if not bpy.app.timers.is_registered(watch_view):
+            bpy.app.timers.register(watch_view, first_interval=0.25)
     if reset:
         _SETUP_CONFIG = dict(cfg)
-        apply_setup(bpy.context.scene.metrosim26_setup, cfg)
         settings = bpy.context.scene.metrosim26_setup
+        if not (bpy.context.scene.get("metrosim26_map") and settings.include_defaults_version):
+            apply_setup(settings, cfg)
         if settings.include_defaults_version < 1:
             for key in LAYER_DEFAULTS:
                 setattr(settings, "include_" + key, True)

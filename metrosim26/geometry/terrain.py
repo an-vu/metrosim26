@@ -66,6 +66,18 @@ class Terrain:
 
     def terrain_pieces(self, points):
         step = self.spacing
+        # An OSM park can extend far beyond a small study circle.
+        grid = getattr(self, "grid", None)
+        if grid is not None and hasattr(grid, "min_x"):
+            for normal, limit in (
+                ((-1, 0), -grid.min_x),
+                ((1, 0), grid.max_x),
+                ((0, -1), -grid.min_y),
+                ((0, 1), grid.max_y),
+            ):
+                points = self.clip_polygon(points, normal, limit)
+                if len(points) < 3:
+                    return
         for iy in range(
             math.floor(min(p[1] for p in points) / step),
             math.floor(max(p[1] for p in points) / step) + 1,

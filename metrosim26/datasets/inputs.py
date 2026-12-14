@@ -41,6 +41,15 @@ def fixed_osm_inputs(cfg):
                 {"tile": bounds, "query": query, "version": cfg["osm_query_version"]}
             )
             path = Path(cfg["cache_dir"]) / "osm" / f"tile_{iy}_{ix}_{signature}.json"
+            if cfg.get("view_mode") == "MAP":
+                # Older downloads remain usable offline. Prefer enriched cells once prepared.
+                rich = _osm_query(bounds, cfg.get("osm_data_snapshot"), trees=True)
+                token = _data_signature(
+                    {"tile": bounds, "query": rich, "version": cfg["osm_query_version"]}
+                )
+                enriched = path.with_name(f"tile_{iy}_{ix}_{token}.json")
+                if enriched.is_file() or (cfg.get("include_trees") and not path.is_file()):
+                    path, query = enriched, rich
             result.append(
                 InputFile(
                     f"OSM cell {iy}:{ix}",
@@ -135,7 +144,7 @@ def expected_inputs(cfg):
     ]
 
 
-def _osm_query(bounds, snapshot=None):
+def _osm_query(bounds, snapshot=None, *, trees=False):
     south, west, north, east = bounds
     bbox = f"({south:.8f},{west:.8f},{north:.8f},{east:.8f})"
     # Recursive down (>>) also includes nested relation members and way nodes.
@@ -153,6 +162,8 @@ def _osm_query(bounds, snapshot=None):
         '["shop"]',
         '["office"]',
     ]
+    if trees:
+        selectors.extend(['["natural"~"^(tree|tree_row|wood|tree_group)$"]'])
     body = "".join(f"nwr{selector}{bbox};" for selector in selectors)
     body += f'relation["type"="building"]{bbox};'
     date_setting = "[date:" + json.dumps(str(snapshot)) + "]" if snapshot else ""

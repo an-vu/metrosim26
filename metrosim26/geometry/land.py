@@ -14,4 +14,7 @@ def ground_geometry(points, geography):
 
 def park_geometry(polygon, geography):
     vertices, faces = _surface_geometry(polygon, -0.000005)
+    # Keep the grass under the trunks on slopes, even for long park triangles.
+    if geography.tiles:
+        return geography.drape_surface(vertices, faces, clearance=-0.000005)
     return geography.lift(vertices), faces

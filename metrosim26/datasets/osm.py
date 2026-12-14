@@ -221,7 +221,20 @@ def _join_member_rings(members, ways):
     return rings, consumed, incomplete
 
 
-def parse_osm(elements, grid):
+def parse_osm(elements, grid, *, include_trees=True):
+    def land_kind(tags):
+        kind = _land_kind(tags)
+        if (
+            include_trees
+            and not kind
+            and (
+                tags.get("natural") in ("wood", "tree_group")
+                or tags.get("landuse") in ("forest", "orchard")
+            )
+        ):
+            return "wood"
+        return kind
+
     nodes = {int(e["id"]): e for e in elements if e["type"] == "node"}
     ways = {int(e["id"]): e for e in elements if e["type"] == "way"}
     relations = {int(e["id"]): e for e in elements if e["type"] == "relation"}
@@ -231,6 +244,7 @@ def parse_osm(elements, grid):
         if "lon" in n and "lat" in n
     }
     buildings, land, roads, pois = [], [], [], []
+    trees, rows = [], []
     diagnostics = {
         "incomplete_relation_chains": 0,
         "missing_ring_nodes": 0,
@@ -306,7 +320,7 @@ def parse_osm(elements, grid):
                     "tags": tags,
                 }
             )
-        kind = _land_kind(tags)
+        kind = land_kind(tags)
         if kind:
             land.append({"id": fid, "kind": kind, "polygons": polygons, "tags": tags})
         if any(tags.get(k) for k in ("shop", "office", "amenity")):
@@ -354,7 +368,7 @@ def parse_osm(elements, grid):
         outer_ids = [wid for wid, inner in members if not inner]
         inner_ids = [wid for wid, inner in members if inner]
         # Legacy multipolygons may put feature tags on their outer member.
-        if not (_land_kind(tags) or tags.get("building")):
+        if not (land_kind(tags) or tags.get("building")):
             candidate_tags = [ways[wid].get("tags", {}) for wid in outer_ids if wid in ways]
             candidate_tags.extend(
                 relations[m["ref"]].get("tags", {})
@@ -362,7 +376,7 @@ def parse_osm(elements, grid):
                 if m["type"] == "relation" and m.get("role") == "outline" and m["ref"] in relations
             )
             for inherited in candidate_tags:
-                if _land_kind(inherited) or inherited.get("building"):
+                if land_kind(inherited) or inherited.get("building"):
                     tags = {**inherited, **tags}
                     break
         if relation_type == "building":
@@ -389,11 +403,10 @@ def parse_osm(elements, grid):
         if tags.get("building") not in (None, "no"):
             suppressed["building"].update(used)
             suppressed_relations["building"].update(f"relation/{child}" for child in child_ids)
-        if _land_kind(tags):
-            kind = _land_kind(tags)
+        if kind := land_kind(tags):
             suppressed_relations["land"].update((f"relation/{child}", kind) for child in child_ids)
             suppressed["land"].update(
-                wid for wid in used if _land_kind(ways[wid].get("tags", {})) in (None, kind)
+                wid for wid in used if land_kind(ways[wid].get("tags", {})) in (None, kind)
             )
         if any(tags.get(k) for k in ("shop", "office", "amenity")):
             suppressed["poi"].update(used)
@@ -417,6 +430,13 @@ def parse_osm(elements, grid):
         tags = dict(way.get("tags", {}))
         ids = way.get("nodes", [])
         highway = tags.get("highway")
+        if (
+            include_trees
+            and tags.get("natural") == "tree_row"
+            and len(ids) >= 2
+            and all(n in xy for n in ids)
+        ):
+            rows.append({"points": [xy[n] for n in ids], "tags": tags})
         if highway in road_widths and len(ids) >= 2:
             # Never connect across a missing node: that invents a road segment.
             parts, current = [], []
@@ -462,6 +482,13 @@ def parse_osm(elements, grid):
     for nid in sorted(nodes):
         tags = nodes[nid].get("tags", {})
         if (
+            include_trees
+            and tags.get("natural") == "tree"
+            and nid in xy
+            and grid.index(*xy[nid]) is not None
+        ):
+            trees.append({"point": xy[nid], "tags": tags})
+        if (
             nid in xy
             and grid.index(*xy[nid]) is not None
             and any(tags.get(k) for k in ("shop", "office", "amenity"))
@@ -471,6 +498,7 @@ def parse_osm(elements, grid):
     land = [f for f in land if (f["id"], f["kind"]) not in suppressed_relations["land"]]
     pois = [f for f in pois if f["id"] not in suppressed_relations["poi"]]
     return {
+        **({"trees": trees, "tree_rows": rows} if include_trees else {}),
         "buildings": sorted(buildings, key=lambda f: f["id"]),
         "land": sorted(land, key=lambda f: (f["kind"], f["id"])),
         "roads": sorted(roads, key=lambda f: f["id"]),
@@ -481,4 +509,8 @@ def parse_osm(elements, grid):
 
 def parse_osm_elements(elements, cfg, grid):
     """Pure parsing entry point for saved/synthetic Overpass elements."""
-    return parse_osm(elements, grid)
+    return parse_osm(
+        elements,
+        grid,
+        include_trees=cfg.get("view_mode") == "MAP" and cfg.get("include_trees", True),
+    )

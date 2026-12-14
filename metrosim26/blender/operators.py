@@ -58,6 +58,10 @@ def make_operator_types(*, get_run, setup_config, start_blender_job, storage_pat
             for database in (
                 bpy.data.collections,
                 bpy.data.objects,
+                bpy.data.node_groups,
+                # Node groups release their tree libraries after the first pass.
+                bpy.data.collections,
+                bpy.data.objects,
                 bpy.data.meshes,
                 bpy.data.materials,
                 bpy.data.cameras,

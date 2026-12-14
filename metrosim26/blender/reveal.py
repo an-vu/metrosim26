@@ -19,10 +19,15 @@ def reveal_map(importer, scene, duration=8.0):
     span = max(0.001, end - start)
     originals, copies, materials, shaders, views = [], [], [], {}, []
     buildings = []
+    trees = scene.get("metrosim26_trees")
+    if trees:
+        trees.nodes["Reveal radius"].outputs[0].default_value = start
     importer.revealing = True
     try:
         for obj in list(scene.objects):
             if obj.type != "MESH" or not obj.get("metrosim26_generated_visualization"):
+                continue
+            if obj.get("metrosim26_tree_points"):
                 continue
             originals.append((obj, obj.hide_get(view_layer=layer)))
             obj.hide_set(True, view_layer=layer)
@@ -115,6 +120,10 @@ def reveal_map(importer, scene, duration=8.0):
             last = now
             progress = min(1.0, elapsed / duration)
             sweep = progress * 1.12
+            if trees:
+                trees.nodes["Reveal radius"].outputs[0].default_value = start + span * max(
+                    0, sweep - 0.05
+                )
             for material, radius, lag in shaders.values():
                 radius.outputs[0].default_value = start + span * max(0.0, sweep - lag)
             for preview, distance, bottom, scale, location in buildings:
@@ -127,6 +136,8 @@ def reveal_map(importer, scene, duration=8.0):
             importer.message = f"Revealing map: {round(progress * 100)}%"
             yield
     finally:
+        if trees:
+            trees.nodes["Reveal radius"].outputs[0].default_value = 1000
         for obj in copies:
             bpy.data.objects.remove(obj, do_unlink=True)
         for material in materials:

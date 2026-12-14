@@ -1,8 +1,8 @@
 # MetroSim 26
 
-Build a worldwide 3D map in **Blender 5.2.2**, or explore a regional city-growth scenario.
+Build a worldwide 3D map in **Blender 5.2.2 through 5.3.x**, or explore a regional city-growth scenario.
 
-- **3D map:** buildings, roads, parks, water, ocean and terrain.
+- **3D map:** buildings, roads, parks, trees, water, ocean and terrain.
 - **Growth simulation:** Omaha / Council Bluffs employment inputs and possible future development.
 - Works on Windows and macOS. Mac rendering currently falls back to CPU.
 
@@ -22,6 +22,16 @@ Build a worldwide 3D map in **Blender 5.2.2**, or explore a regional city-growth
 - **Show build progress:** play an eight-second circular reveal once the map is ready. Roads follow the edge; buildings rise behind it.
 - The reveal temporarily uses Material Preview in solid/wireframe views, then restores your shading. Finished geometry stays unchanged.
 - Rerun `metrosim.py` after code changes. New Blender files do not require restarting Blender.
+
+## Worldwide trees
+
+**Include → Trees** starts on in 3D map mode. Click **Download Area** for new or previously cached areas to fetch canopy data. **Build Map** uses local files. Saved maps built before this feature need a rebuild.
+
+Under **Vegetation**, **Adaptive** switches from rounded **Basic** trees to faceted **Low Poly** trees and then to **Realistic** branches and foliage as trees fill more of the view. Pick any fixed style to lock it. Try Basic with the Apple Maps palette for a clean overview. Density, scale, color variation and regional tree types update live.
+
+Tree locations come from OpenStreetMap points and rows, satellite canopy estimates and mapped woodland. Trunks avoid mapped buildings, roads and water. Tree types use available tags and a latitude-based estimate. Coverage varies. For a saved map, rerun the launcher to enable the panel and free-view updates. Rendered detail follows the active camera.
+
+See [data credits](docs/wiki/Data-Credits.md) for sources and licenses.
 
 ## Appearance and expansion
 

@@ -136,4 +136,9 @@ def prefetch_data(cfg, check_only=False):
         f"Ready {len(valid)}/{len(specs)} files. {len(problems)} failed. "
         + (problems[0][1] if problems else "")
     )
+    if cfg.get("include_trees") and cfg.get("view_mode") == "MAP" and cfg.get("study_center"):
+        from metrosim26.datasets.canopy import prefetch_canopy
+
+        source = prefetch_canopy(cfg, check_only)
+        print(f"Trees: {source} with available mapped features.", flush=True)
     return not problems

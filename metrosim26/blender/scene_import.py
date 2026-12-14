@@ -183,6 +183,7 @@ class SceneImport:
         for key, value in self.viewport_render.items():
             setattr(scene.cycles, key, value)
         apply_setup(scene.metrosim26_setup, cfg)
+        scene.metrosim26_setup.include_defaults_version = 1
         scene["metrosim26_map"] = cfg.get("view_mode") == "MAP"
         scene["metrosim26_simulation"] = cfg.get("view_mode") != "MAP"
         scene["model_note"] = (
@@ -405,6 +406,10 @@ class SceneImport:
         if cfg.get("view_mode") == "MAP":
             yield from self.stitch_surfaces(scene, collections, materials)
             yield from self.stitch_features(scene, collections)
+            if manifest.get("vegetation"):
+                from .trees import import_trees
+
+                yield from import_trees(self, scene, manifest["vegetation"], source)
         self.message = "Configuring timeline and render device"
         base_year = timeline_start(cfg)
         scene.frame_start = 1

@@ -151,6 +151,11 @@ def export_scene(cfg, grid, baseline, result, directory, *, append=False, comple
     from metrosim26.geography import Geography
 
     geography = Geography(cfg, grid)
+    trees_enabled = (
+        cfg.get("view_mode") == "MAP" and cfg.get("include_trees") and cfg.get("study_radius_km")
+    )
+    tree_layer = None
+    geography.sea_cells = {}
     colors = {
         "existing": (0.56, 0.55, 0.52),
         "road": (0.19, 0.21, 0.22),
@@ -197,6 +202,13 @@ def export_scene(cfg, grid, baseline, result, directory, *, append=False, comple
                 for sea, points in geography.surface():
                     pulse()
                     if sea and cfg.get("include_ocean"):
+                        if trees_enabled:
+                            ring = [(p[0], p[1]) for p in points]
+                            cell = tuple(
+                                math.floor(sum(axis) / len(ring) / geography.spacing)
+                                for axis in zip(*ring)
+                            )
+                            geography.sea_cells.setdefault(cell, []).append({"outer": ring})
                         ocean_batch.add(points, [list(range(len(points)))])
                     elif cfg.get("include_ground", True):
                         ground_batch.add(*land.ground_geometry(points, geography))
@@ -258,6 +270,11 @@ def export_scene(cfg, grid, baseline, result, directory, *, append=False, comple
                     land_batch.add(*geometry(polygon, geography))
         for batch in observed_batches.values():
             batch.flush()
+        if trees_enabled:
+            from metrosim26.geometry.vegetation import export_trees
+
+            report_progress("preparing_scene", "Sampling tree cover and checking trunk positions")
+            tree_layer = export_trees(cfg, grid, baseline, geography, directory)
     batches = {}
     base_year = int(cfg["base_year"])
     base_decade = (base_year // 10) * 10
@@ -383,5 +400,14 @@ def export_scene(cfg, grid, baseline, result, directory, *, append=False, comple
             max((p.get("max_z", 0.3) for p in packets), default=0.3),
         ],
     }
+    if tree_layer is not None:
+        manifest["vegetation"] = tree_layer
+        manifest["height_bounds"][1] = max(manifest["height_bounds"][1], tree_layer["max_z"])
+        if not tree_layer["sources"]:
+            manifest["warnings"].append(
+                "No cached satellite coverage. Showing available mapped trees and woods. Download Area to retry."
+            )
+        elif not tree_layer["count"] and not cfg.get("tree_inner_radius_km"):
+            manifest["warnings"].append("No trees detected in this area.")
     write_json(directory / "manifest.json", manifest)
     return manifest

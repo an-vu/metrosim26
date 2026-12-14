@@ -22,7 +22,7 @@ from metrosim26.config import (
 from metrosim26.datasets.cache import require_input_cache
 from metrosim26.datasets.files import atomic_npz
 from metrosim26.datasets.lodes import load_lodes
-from metrosim26.datasets.osm import load_osm, parse_osm
+from metrosim26.datasets.osm import load_osm, parse_osm_elements
 from metrosim26.runtime import report_progress
 from metrosim26.workers import (
     _bbox,
@@ -321,7 +321,7 @@ def build_baseline(cfg, grid):
         require_input_cache(cfg)
     elements, osm_metadata = load_osm(cfg, grid)
     report_progress("parsing_osm", "Parsing OSM geometry and relations")
-    b = parse_osm(elements, grid)
+    b = parse_osm_elements(elements, cfg, grid)
     del elements
     if cfg.get("view_mode") == "MAP":
         lodes = {
@@ -343,6 +343,7 @@ def build_baseline(cfg, grid):
                 or any(f["kind"] in {"water", "park"} for f in b["land"])
             )
             and not cfg.get("include_terrain")
+            and not cfg.get("include_trees")
             and not (
                 cfg.get("include_buildings") is False
                 and cfg.get("include_roads") is False
